@@ -34,6 +34,38 @@
     })
   );
 
+  // Where the visitor came from (link tag, referring site or in-app browser), kept for the whole
+  // visit so it survives switching language, and sent with every form.
+  const SOURCES = [
+    [/gemini/i, 'Gemini'], [/youtu/i, 'YouTube'], [/instagram/i, 'Instagram'],
+    [/facebook|fban|fbav/i, 'Facebook'], [/chatgpt|openai/i, 'ChatGPT'], [/perplexity/i, 'Perplexity'],
+    [/claude/i, 'Claude'], [/copilot/i, 'Copilot'], [/google/i, 'Google'], [/bing/i, 'Bing'],
+    [/telegram|t\.me/i, 'Telegram'], [/tiktok|musical_ly|bytedance/i, 'TikTok'],
+    [/whatsapp/i, 'WhatsApp'], [/viber/i, 'Viber'],
+  ];
+  const detectSource = (utm, ref, ua) => {
+    for (const hint of [utm, ref, ua]) {
+      const hit = hint && SOURCES.find(([re]) => re.test(hint));
+      if (hit) return hit[1];
+    }
+    return utm || ref || 'nieznane (wpisany adres, zakładka albo aplikacja bez tej informacji)';
+  };
+  let source;
+  try {
+    source = sessionStorage.getItem('source');
+  } catch {}
+  if (!source) {
+    let ref = '';
+    try {
+      ref = new URL(document.referrer).hostname.replace(/^www\./, '');
+    } catch {}
+    if (ref === location.hostname.replace(/^www\./, '')) ref = '';
+    source = detectSource(new URLSearchParams(location.search).get('utm_source') || '', ref, navigator.userAgent);
+    try {
+      sessionStorage.setItem('source', source);
+    } catch {}
+  }
+
   // Forms are sent in the background; without JS they post normally
   $$('[data-form]').forEach((form) => {
     const status = $('.form__status', form);
@@ -43,6 +75,7 @@
       e.preventDefault();
       const data = Object.fromEntries(new FormData(form));
       if (data.botcheck) return;
+      data['Źródło wejścia na stronę'] = source;
       status.className = 'form__status';
       status.textContent = '';
       submit.disabled = true;
